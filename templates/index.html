@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TextCraft AI</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>TextCraft AI</h1>
+      <p class="tagline">Анализ, суммаризация и перевод текста</p>
+      <div class="limits" id="limits" aria-live="polite">
+        Осталось AI-запросов: <span id="limits-value">—/—</span>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="input-section">
+        <label for="text-input">Текст</label>
+        <textarea id="text-input" rows="8" placeholder="Введите или вставьте текст для анализа, суммаризации или перевода…"></textarea>
+      </section>
+
+      <section class="tools">
+        <button type="button" class="btn btn-primary" data-action="analyze" id="btn-analyze">Анализ</button>
+        <button type="button" class="btn btn-primary" data-action="summarize" id="btn-summarize">Суммаризация</button>
+        <button type="button" class="btn btn-primary" data-action="translate" id="btn-translate">Перевод RU → EN</button>
+      </section>
+
+      <section class="result-section">
+        <div class="result-header">
+          <label>Результат</label>
+          <span class="spinner hidden" id="spinner" aria-hidden="true"></span>
+        </div>
+        <div class="result-box" id="result-box">
+          <p class="result-placeholder" id="result-placeholder">Выберите действие и нажмите кнопку.</p>
+          <pre class="result-content hidden" id="result-content"></pre>
+          <p class="result-error hidden" id="result-error"></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <a href="https://huggingface.co/docs/api-inference/quicktour" target="_blank" rel="noopener">Hugging Face Inference API</a>
+    </footer>
+  </div>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
