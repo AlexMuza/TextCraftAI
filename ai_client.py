@@ -1,70 +1,67 @@
-# Клиент для Hugging Face Inference API
-# Документация: https://huggingface.co/docs/api-inference/quicktour
-
 import requests
-from typing import Optional, Tuple
-
-from config import (
-    HUGGINGFACE_API_TOKEN,
-    HUGGINGFACE_API_URL,
-    SUMMARIZE_MODEL,
-    TRANSLATE_MODEL,
-)
+from typing import Tuple, Optional
+from config import OLLAMA_BASE_URL, OLLAMA_MODEL
 
 
-def _headers() -> dict:
-    return {
-        "Authorization": f"Bearer {HUGGINGFACE_API_TOKEN}",
-        "Content-Type": "application/json",
-    }
+class OllamaClient:
+    def __init__(self, base_url: str = OLLAMA_BASE_URL):
+        self.base_url = base_url
+        self.model = OLLAMA_MODEL
+
+    def generate_response(
+        self, prompt: str, max_tokens: int = 500
+    ) -> Tuple[Optional[str], Optional[str]]:
+        """Отправляет запрос к локальному API Ollama"""
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/generate",
+                json={
+                    "model": self.model,
+                    "prompt": prompt,
+                    "stream": False,
+                    "options": {
+                        "temperature": 0.1,
+                        "max_tokens": max_tokens,
+                    },
+                },
+                timeout=60,
+            )
+
+            if response.status_code == 200:
+                result = response.json()
+                return result.get("response", "").strip(), None
+            else:
+                return None, f"Ошибка API: {response.status_code}"
+
+        except Exception as e:
+            return None, f"Ошибка соединения: {str(e)}"
+
+    def summarize_text(self, text: str) -> Tuple[Optional[str], Optional[str]]:
+        """Суммаризация текста через Ollama"""
+        if not text or len(text.strip()) < 10:
+            return None, "Слишком короткий текст для суммаризации"
+
+        prompt = f"Суммаризируй следующий текст, выделив ключевые идеи:\n\n{text}"
+        return self.generate_response(prompt, 300)
+
+    def translate_ru_to_en(self, text: str) -> Tuple[Optional[str], Optional[str]]:
+        """Перевод с русского на английский через Ollama"""
+        if not text or len(text.strip()) < 3:
+            return None, "Слишком короткий текст для перевода"
+
+        prompt = f"Переведи следующий текст с русского на английский: {text}"
+        return self.generate_response(prompt, 200)
 
 
-def _post_model(model_id: str, payload: dict) -> Tuple[Optional[str], Optional[str]]:
-    """
-    POST-запрос к Hugging Face Inference API.
-    Возвращает (result_text, error_message). Один из них None.
-    """
-    if not HUGGINGFACE_API_TOKEN:
-        return None, "Не задан HUGGINGFACE_API_TOKEN. Укажите токен в config или переменной окружения."
-    url = f"{HUGGINGFACE_API_URL}/{model_id}"
-    try:
-        r = requests.post(url, headers=_headers(), json=payload, timeout=60)
-        data = r.json()
-        if r.status_code != 200:
-            err = data.get("error") or data.get("error_type") or r.text or f"HTTP {r.status_code}"
-            return None, str(err)
-        # Ответ суммаризации: список с dict {"summary_text": "..."}
-        if isinstance(data, list) and len(data) > 0:
-            item = data[0]
-            if isinstance(item, dict) and "summary_text" in item:
-                return item["summary_text"].strip(), None
-            if isinstance(item, dict) and "translation_text" in item:
-                return item["translation_text"].strip(), None
-            if isinstance(item, str):
-                return item.strip(), None
-        if isinstance(data, dict):
-            if "summary_text" in data:
-                return data["summary_text"].strip(), None
-            if "translation_text" in data:
-                return data["translation_text"].strip(), None
-        return None, "Неожиданный формат ответа API."
-    except requests.exceptions.Timeout:
-        return None, "Превышено время ожидания ответа от API."
-    except requests.exceptions.RequestException as e:
-        return None, f"Ошибка сети: {str(e)}"
-    except Exception as e:
-        return None, str(e)
+# Создаем экземпляр клиента для использования в функциях
+_ollama_client = OllamaClient()
 
 
 def summarize(text: str) -> Tuple[Optional[str], Optional[str]]:
-    """Суммаризация текста через facebook/bart-large-cnn."""
-    if not text or not text.strip():
-        return None, "Введите текст для суммаризации."
-    return _post_model(SUMMARIZE_MODEL, {"inputs": text.strip()})
+    """Функция для обратной совместимости с app.py"""
+    return _ollama_client.summarize_text(text)
 
 
 def translate_ru_to_en(text: str) -> Tuple[Optional[str], Optional[str]]:
-    """Перевод с русского на английский через Helsinki-NLP/opus-mt-ru-en."""
-    if not text or not text.strip():
-        return None, "Введите текст для перевода."
-    return _post_model(TRANSLATE_MODEL, {"inputs": text.strip()})
+    """Функция для обратной совместимости с app.py"""
+    return _ollama_client.translate_ru_to_en(text)

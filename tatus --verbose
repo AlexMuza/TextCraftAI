@@ -1,0 +1,130 @@
+[1mdiff --git a/ai_client.py b/ai_client.py[m
+[1mindex e4d7b94..1f9bb77 100644[m
+[1m--- a/ai_client.py[m
+[1m+++ b/ai_client.py[m
+[36m@@ -1,70 +1,67 @@[m
+[31m-# Клиент для Hugging Face Inference API[m
+[31m-# Документация: https://huggingface.co/docs/api-inference/quicktour[m
+[31m-[m
+ import requests[m
+[31m-from typing import Optional, Tuple[m
+[32m+[m[32mfrom typing import Tuple, Optional[m
+[32m+[m[32mfrom config import OLLAMA_BASE_URL, OLLAMA_MODEL[m
+[32m+[m
+[32m+[m
+[32m+[m[32mclass OllamaClient:[m
+[32m+[m[32m    def __init__(self, base_url: str = OLLAMA_BASE_URL):[m
+[32m+[m[32m        self.base_url = base_url[m
+[32m+[m[32m        self.model = OLLAMA_MODEL[m
+[32m+[m
+[32m+[m[32m    def generate_response([m
+[32m+[m[32m        self, prompt: str, max_tokens: int = 500[m
+[32m+[m[32m    ) -> Tuple[Optional[str], Optional[str]]:[m
+[32m+[m[32m        """Отправляет запрос к локальному API Ollama"""[m
+[32m+[m[32m        try:[m
+[32m+[m[32m            response = requests.post([m
+[32m+[m[32m                f"{self.base_url}/api/generate",[m
+[32m+[m[32m                json={[m
+[32m+[m[32m                    "model": self.model,[m
+[32m+[m[32m                    "prompt": prompt,[m
+[32m+[m[32m                    "stream": False,[m
+[32m+[m[32m                    "options": {[m
+[32m+[m[32m                        "temperature": 0.1,[m
+[32m+[m[32m                        "max_tokens": max_tokens,[m
+[32m+[m[32m                    },[m
+[32m+[m[32m                },[m
+[32m+[m[32m                timeout=60,[m
+[32m+[m[32m            )[m
+[32m+[m
+[32m+[m[32m            if response.status_code == 200:[m
+[32m+[m[32m                result = response.json()[m
+[32m+[m[32m                return result.get("response", "").strip(), None[m
+[32m+[m[32m            else:[m
+[32m+[m[32m                return None, f"Ошибка API: {response.status_code}"[m
+[32m+[m
+[32m+[m[32m        except Exception as e:[m
+[32m+[m[32m            return None, f"Ошибка соединения: {str(e)}"[m
+[32m+[m
+[32m+[m[32m    def summarize_text(self, text: str) -> Tuple[Optional[str], Optional[str]]:[m
+[32m+[m[32m        """Суммаризация текста через Ollama"""[m
+[32m+[m[32m        if not text or len(text.strip()) < 10:[m
+[32m+[m[32m            return None, "Слишком короткий текст для суммаризации"[m
+ [m
+[31m-from config import ([m
+[31m-    HUGGINGFACE_API_TOKEN,[m
+[31m-    HUGGINGFACE_API_URL,[m
+[31m-    SUMMARIZE_MODEL,[m
+[31m-    TRANSLATE_MODEL,[m
+[31m-)[m
+[32m+[m[32m        prompt = f"Суммаризируй следующий текст, выделив ключевые идеи:\n\n{text}"[m
+[32m+[m[32m        return self.generate_response(prompt, 300)[m
+ [m
+[32m+[m[32m    def translate_ru_to_en(self, text: str) -> Tuple[Optional[str], Optional[str]]:[m
+[32m+[m[32m        """Перевод с русского на английский через Ollama"""[m
+[32m+[m[32m        if not text or len(text.strip()) < 3:[m
+[32m+[m[32m            return None, "Слишком короткий текст для перевода"[m
+ [m
+[31m-def _headers() -> dict:[m
+[31m-    return {[m
+[31m-        "Authorization": f"Bearer {HUGGINGFACE_API_TOKEN}",[m
+[31m-        "Content-Type": "application/json",[m
+[31m-    }[m
+[32m+[m[32m        prompt = f"Переведи следующий текст с русского на английский: {text}"[m
+[32m+[m[32m        return self.generate_response(prompt, 200)[m
+ [m
+ [m
+[31m-def _post_model(model_id: str, payload: dict) -> Tuple[Optional[str], Optional[str]]:[m
+[31m-    """[m
+[31m-    POST-запрос к Hugging Face Inference API.[m
+[31m-    Возвращает (result_text, error_message). Один из них None.[m
+[31m-    """[m
+[31m-    if not HUGGINGFACE_API_TOKEN:[m
+[31m-        return None, "Не задан HUGGINGFACE_API_TOKEN. Укажите токен в config или переменной окружения."[m
+[31m-    url = f"{HUGGINGFACE_API_URL}/{model_id}"[m
+[31m-    try:[m
+[31m-        r = requests.post(url, headers=_headers(), json=payload, timeout=60)[m
+[31m-        data = r.json()[m
+[31m-        if r.status_code != 200:[m
+[31m-            err = data.get("error") or data.get("error_type") or r.text or f"HTTP {r.status_code}"[m
+[31m-            return None, str(err)[m
+[31m-        # Ответ суммаризации: список с dict {"summary_text": "..."}[m
+[31m-        if isinstance(data, list) and len(data) > 0:[m
+[31m-            item = data[0][m
+[31m-            if isinstance(item, dict) and "summary_text" in item:[m
+[31m-                return item["summary_text"].strip(), None[m
+[31m-            if isinstance(item, dict) and "translation_text" in item:[m
+[31m-                return item["translation_text"].strip(), None[m
+[31m-            if isinstance(item, str):[m
+[31m-                return item.strip(), None[m
+[31m-        if isinstance(data, dict):[m
+[31m-            if "summary_text" in data:[m
+[31m-                return data["summary_text"].strip(), None[m
+[31m-            if "translation_text" in data:[m
+[31m-                return data["translation_text"].strip(), None[m
+[31m-        return None, "Неожиданный формат ответа API."[m
+[31m-    except requests.exceptions.Timeout:[m
+[31m-        return None, "Превышено время ожидания ответа от API."[m
+[31m-    except requests.exceptions.RequestException as e:[m
+[31m-        return None, f"Ошибка сети: {str(e)}"[m
+[31m-    except Exception as e:[m
+[31m-        return None, str(e)[m
+[32m+[m[32m# Создаем экземпляр клиента для использования в функциях[m
+[32m+[m[32m_ollama_client = OllamaClient()[m
+ [m
+ [m
+ def summarize(text: str) -> Tuple[Optional[str], Optional[str]]:[m
+[31m-    """Суммаризация текста через facebook/bart-large-cnn."""[m
+[31m-    if not text or not text.strip():[m
+[31m-        return None, "Введите текст для суммаризации."[m
+[31m-    return _post_model(SUMMARIZE_MODEL, {"inputs": text.strip()})[m
+[32m+[m[32m    """Функция для обратной совместимости с app.py"""[m
+[32m+[m[32m    return _ollama_client.summarize_text(text)[m
+ [m
+ [m
+ def translate_ru_to_en(text: str) -> Tuple[Optional[str], Optional[str]]:[m
+[31m-    """Перевод с русского на английский через Helsinki-NLP/opus-mt-ru-en."""[m
+[31m-    if not text or not text.strip():[m
+[31m-        return None, "Введите текст для перевода."[m
+[31m-    return _post_model(TRANSLATE_MODEL, {"inputs": text.strip()})[m
+[32m+[m[32m    """Функция для обратной совместимости с app.py"""[m
+[32m+[m[32m    return _ollama_client.translate_ru_to_en(text)[m
